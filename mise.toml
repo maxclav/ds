@@ -1,0 +1,4 @@
+[tools]
+go = "1.27"
+# 2.15+ is built with Go 1.27; older builds refuse to lint a go 1.27 module.
+golangci-lint = "2.15.0"

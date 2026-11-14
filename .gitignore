@@ -1,0 +1,17 @@
+# Test binary built with `go test -c`
+*.test
+
+# Coverage and profiling output (e.g. go test -coverprofile=coverage.out)
+*.out
+*.prof
+
+# Go workspace files
+go.work
+go.work.sum
+
+# Editor directories
+.idea/
+.vscode/
+
+# macOS
+.DS_Store
