@@ -1,21 +1,34 @@
 # Cache
 
-## First In, First Out (FIFO) Cache
+Fixed-capacity key/value stores. Adding a new key to a full cache evicts an entry.
 
-## Last In, First Out (LIFO) Cache
+| Type | Policy |
+| --- | --- |
+| `FIFO` | Evicts the oldest inserted entry |
+| `LIFO` | Evicts the newest inserted entry |
+| `LRU` | Evicts the least recently used entry |
+| `MRU` | Evicts the most recently used entry |
+| `LFU` | Evicts the least frequently used entry, then the least recent on ties |
+| `MFU` | Evicts the most frequently used entry, then the most recent on ties |
+| `SLRU` | Protects entries that are used again in a separate LRU segment |
+| `TwoQueue` | Remembers evicted keys to separate one-time and repeat use |
+| `ARC` | Adapts the balance between recent and frequent use |
+| `Sieve` | Gives visited entries a second chance before eviction |
 
-## Least Recently Used (LRU) Cache
+```go
+import (
+	"fmt"
 
-## Most Recently Used (MRU) Cache
+	"github.com/maxclav/ds/cache"
+)
 
-## Least Frequently Used (LFU) Cache
+c := cache.NewLRU[string, int](2)
+c.Put("a", 1)
+c.Put("b", 2)
+c.Get("a")              // a becomes the most recently used
+c.Put("c", 3)           // evicts b
+fmt.Println(c.Get("b")) // 0 false
+```
 
-## Most Frequently Used (MFU) Cache
-
-## Segmented LRU (SLRU) Cache
-
-## Two Queue (2Q) Cache
-
-## Adaptive Replacement Cache (ARC)
-
-## SIEVE Cache
+All types share `Get`, `Put`, and `Remove`. Capacities must be positive;
+`NewSLRU` needs at least two slots. [More examples](example_test.go).

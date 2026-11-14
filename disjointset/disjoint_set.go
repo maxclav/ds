@@ -11,6 +11,7 @@ type DisjointSet interface {
 	Union(a, b int) bool
 	// Find returns the element that represents x's group.
 	Find(x int) int
+	// Connected reports whether a and b are in the same group.
 	Connected(a, b int) bool
 	// Count returns the number of groups.
 	Count() int

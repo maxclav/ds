@@ -9,3 +9,11 @@ type Heap[T any] interface {
 	Pop() (value T, ok bool)
 	Peek() (value T, ok bool)
 }
+
+// mustCompare panics if compare is nil, so a missing compare function fails
+// in the constructor rather than on a later Push.
+func mustCompare[T any](compare func(a, b T) int) {
+	if compare == nil {
+		panic("heap: nil compare function")
+	}
+}
