@@ -1,9 +1,11 @@
 package heap
 
 import (
+	stdheap "container/heap"
 	"fmt"
 	"math"
 	"math/rand/v2"
+	"slices"
 	"testing"
 )
 
@@ -150,4 +152,94 @@ func BenchmarkFibonacciHeap(b *testing.B) {
 func BenchmarkPairingHeap(b *testing.B) {
 	benchmarkHeap(b, func(values ...int) Heap[int] { return NewPairingHeap(values...) })
 	benchmarkHandleHeap(b, func() *PairingHeap[int] { return NewPairingHeap[int]() })
+}
+
+// intHeap is a min-heap of ints for container/heap.
+type intHeap []int
+
+func (h intHeap) Len() int           { return len(h) }
+func (h intHeap) Less(i, j int) bool { return h[i] < h[j] }
+func (h intHeap) Swap(i, j int)      { h[i], h[j] = h[j], h[i] }
+func (h *intHeap) Push(x any)        { *h = append(*h, x.(int)) }
+func (h *intHeap) Pop() any {
+	old := *h
+	x := old[len(old)-1]
+	*h = old[:len(old)-1]
+	return x
+}
+
+// BenchmarkVsStdlibBinaryHeap runs the same workloads on a BinaryHeap
+// (impl=ds) and on container/heap over intHeap (impl=stdlib), with the
+// benchSize values of benchValues. Compare them with benchstat -col /impl.
+func BenchmarkVsStdlibBinaryHeap(b *testing.B) {
+	values := benchValues()
+	b.Run("Push/impl=ds", func(b *testing.B) {
+		b.ReportAllocs()
+		h := NewBinaryHeap[int]()
+		i := 0
+		for b.Loop() {
+			if h.Len() == benchSize {
+				h.Clear()
+			}
+			h.Push(values[i%benchSize])
+			i++
+		}
+	})
+	b.Run("Push/impl=stdlib", func(b *testing.B) {
+		b.ReportAllocs()
+		var h intHeap
+		i := 0
+		for b.Loop() {
+			if h.Len() == benchSize {
+				h = nil // release the slice, like Clear
+			}
+			stdheap.Push(&h, values[i%benchSize])
+			i++
+		}
+	})
+	b.Run("Pop/impl=ds", func(b *testing.B) { // refilled by heapifying values
+		b.ReportAllocs()
+		h := NewBinaryHeap[int]()
+		for b.Loop() {
+			if h.Len() == 0 {
+				h = NewBinaryHeap(values...)
+			}
+			h.Pop()
+		}
+	})
+	b.Run("Pop/impl=stdlib", func(b *testing.B) {
+		b.ReportAllocs()
+		var h intHeap
+		for b.Loop() {
+			if h.Len() == 0 {
+				h = slices.Clone(values)
+				stdheap.Init(&h)
+			}
+			stdheap.Pop(&h)
+		}
+	})
+	b.Run("PushThenPop/impl=ds", func(b *testing.B) { // push benchSize values, pop them all
+		b.ReportAllocs()
+		for b.Loop() {
+			h := NewBinaryHeap[int]()
+			for _, v := range values {
+				h.Push(v)
+			}
+			for h.Len() > 0 {
+				h.Pop()
+			}
+		}
+	})
+	b.Run("PushThenPop/impl=stdlib", func(b *testing.B) {
+		b.ReportAllocs()
+		for b.Loop() {
+			var h intHeap
+			for _, v := range values {
+				stdheap.Push(&h, v)
+			}
+			for h.Len() > 0 {
+				stdheap.Pop(&h)
+			}
+		}
+	})
 }

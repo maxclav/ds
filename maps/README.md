@@ -29,3 +29,31 @@ for name, score := range scores.All() {
 [More examples](example_test.go). Go also has built-in
 [`map`](https://go.dev/ref/spec#Map_types) and
 [`sync.Map`](https://pkg.go.dev/sync#Map).
+
+## Compared with the standard library
+
+`HashMap` against the built-in `map`, and `TreeMap` against a sorted slice
+searched with `slices.BinarySearch`, with 10,000 `int` keys:
+
+| Workload | Time, ds vs stdlib | Allocs/op, ds vs stdlib |
+| --- | --- | --- |
+| `HashMap`: build with 10,000 `Put` | about 1.6x slower | 20,013 vs 81 |
+| `HashMap.Get`, hit or miss | about 6x slower | 1 vs 0 |
+| `HashMap.Remove`, then `Put` back | about 3.5x slower | 3 vs 0 |
+| `TreeMap.Get` and `Floor` | about 2x slower | 0 vs 0 |
+
+Use the built-in `map` for comparable keys: `HashMap` allocates 160 bytes on
+every hash today. `HashMap` earns its place when keys need their own
+`maphash.Hasher` (`NewHashMapFunc`), for example case-insensitive strings or
+keys that are not comparable. For keys known up front, a sorted slice answers
+lookups faster than `TreeMap`; pick `TreeMap` when keys come and go (a sorted
+slice inserts in O(n)) or for `Ceiling`, `Rank` and `Select`.
+
+Measured on an Apple M4 (darwin/arm64) with Go 1.27.3: medians of 10
+interleaved runs, rounded. Background load made single runs vary by 20% or
+more, so treat the ratios as approximate. Reproduce with:
+
+```sh
+go test -run '^$' -bench VsStdlib -benchmem -count 6 ./maps > vs.txt
+go run golang.org/x/perf/cmd/benchstat@latest -col /impl vs.txt
+```
