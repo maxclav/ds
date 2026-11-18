@@ -1,7 +1,4 @@
-.PHONY: build test cover bench lint check
-
-build:
-	go build ./...
+.PHONY: test cover bench lint check
 
 test:
 	go test -race ./...

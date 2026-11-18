@@ -15,3 +15,6 @@ go.work.sum
 
 # macOS
 .DS_Store
+
+# Local, untracked files (personal notes, scratch work)
+.local/
