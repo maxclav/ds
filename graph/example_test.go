@@ -190,3 +190,78 @@ func Example_dijkstra() {
 	// [0 7 9 20 20 11] [-1 -1 -1 0 6 -1]
 	// [0 7 9 20 20 11] [-1 -1 -1 0 6 -1]
 }
+
+func ExampleBFS() {
+	// The fewest edges between two vertices of an undirected graph:
+	//
+	//  0 -- 1 -- 2
+	//  |         |
+	//  3 -- 4 -- 5    6
+	g := NewAdjacencyListGraph[struct{}](7)
+	for _, e := range [][2]int{{0, 1}, {1, 2}, {0, 3}, {3, 4}, {4, 5}, {2, 5}} {
+		g.AddEdge(e[0], e[1], struct{}{})
+		g.AddEdge(e[1], e[0], struct{}{})
+	}
+	pathLength := func(source, target int) int {
+		// BFS yields the vertices in order of distance, so the first time
+		// it yields target is the shortest way there.
+		for v, dist := range BFS(g, source) {
+			if v == target {
+				return dist // breaking here ends the search
+			}
+		}
+		return -1 // target can't be reached
+	}
+	fmt.Println(pathLength(0, 5), pathLength(4, 1), pathLength(6, 6), pathLength(0, 6))
+
+	var walk [][2]int // vertex, distance
+	for v, dist := range BFS(g, 0) {
+		walk = append(walk, [2]int{v, dist})
+	}
+	fmt.Println(walk)
+	// Output:
+	// 3 3 0 -1
+	// [[0 0] [1 1] [3 1] [2 2] [4 2] [5 3]]
+}
+
+func ExampleDFS() {
+	// DFS goes as deep as it can along the first edge before it tries the
+	// next; BFS reaches every vertex one edge away first.
+	//
+	//  0 -> 1 -> 3
+	//  |
+	//  v
+	//  2 -> 4
+	g := NewAdjacencyMatrixGraph[int](5)
+	for _, e := range [][2]int{{0, 1}, {0, 2}, {1, 3}, {2, 4}} {
+		g.AddEdge(e[0], e[1], 1)
+	}
+	fmt.Println(slices.Collect(DFS(g, 0)))
+	var bfs []int
+	for v := range BFS(g, 0) {
+		bfs = append(bfs, v)
+	}
+	fmt.Println(bfs)
+	// Output:
+	// [0 1 3 2 4]
+	// [0 1 2 3 4]
+}
+
+func ExampleTopologicalSort() {
+	// Course Schedule (LeetCode 207 and 210): take numCourses courses, where
+	// each pair [a, b] means course b must come before course a. An edge
+	// b -> a says so, and a topological order is a valid schedule; there is
+	// none when some courses depend on each other in a cycle.
+	schedule := func(numCourses int, prerequisites [][2]int) ([]int, bool) {
+		g := NewAdjacencyListGraph[struct{}](numCourses)
+		for _, p := range prerequisites {
+			g.AddEdge(p[1], p[0], struct{}{})
+		}
+		return TopologicalSort(g)
+	}
+	fmt.Println(schedule(4, [][2]int{{1, 0}, {2, 0}, {3, 1}, {3, 2}}))
+	fmt.Println(schedule(3, [][2]int{{1, 0}, {2, 1}, {0, 2}}))
+	// Output:
+	// [0 1 2 3] true
+	// [] false
+}

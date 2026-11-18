@@ -90,6 +90,37 @@ func benchmarkGraph(b *testing.B, newGraph func(n int) Graph[int]) {
 			}
 		}
 	})
+	b.Run("BFS", func(b *testing.B) {
+		b.ReportAllocs()
+		g := build()
+		for b.Loop() {
+			for range BFS(g, 0) {
+			}
+		}
+	})
+	b.Run("DFS", func(b *testing.B) {
+		b.ReportAllocs()
+		g := build()
+		for b.Loop() {
+			for range DFS(g, 0) {
+			}
+		}
+	})
+	b.Run("TopologicalSort", func(b *testing.B) {
+		b.ReportAllocs()
+		// A random acyclic graph: every edge leads to a higher vertex.
+		g := newGraph(benchSize)
+		for v := range benchSize - 1 {
+			for range benchDegree {
+				g.AddEdge(v, v+1+rng.IntN(benchSize-v-1), 1)
+			}
+		}
+		for b.Loop() {
+			if _, ok := TopologicalSort(g); !ok {
+				b.Fatal("TopologicalSort found a cycle in an acyclic graph")
+			}
+		}
+	})
 }
 
 func BenchmarkAdjacencyListGraph(b *testing.B) {
