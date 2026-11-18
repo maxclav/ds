@@ -3,6 +3,7 @@ package rangequery
 import (
 	"fmt"
 	"math/rand/v2"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -155,6 +156,76 @@ func FuzzLazySegmentTree(f *testing.F) {
 			if got := tree.Query(i, i+1); got != (sumLen{v, 1}) {
 				t.Fatalf("Query(%d, %d) = %v, want {%d 1}", i, i+1, got, v)
 			}
+		}
+	})
+}
+
+// FuzzSparseTable combines spans, which is idempotent but not commutative, so
+// a block combined out of order or off by one shows up.
+func FuzzSparseTable(f *testing.F) {
+	addFuzzSeeds(f)
+	f.Fuzz(func(t *testing.T, data []byte) {
+		values, ops := fuzzValues(data)
+		model := spans(values)
+		table := NewSparseTable(model, combineSpans, span{})
+		table.checkInvariants(t, equal)
+		for ; len(ops) >= 4; ops = ops[4:] {
+			l, r := fuzzRange(ops[1], ops[2], len(model))
+			want := span{}
+			for _, s := range model[l:r] {
+				want = combineSpans(want, s)
+			}
+			if got := table.Query(l, r); got != want {
+				t.Fatalf("Query(%d, %d) = %v, want %v", l, r, got, want)
+			}
+		}
+		if got, want := table.String(), fmt.Sprint(model); got != want {
+			t.Fatalf("String() = %q, want %q", got, want)
+		}
+	})
+}
+
+// FuzzPersistentSegmentTree keeps one model slice per version and queries
+// random old versions after newer updates. It uses concatenation, like
+// FuzzSegmentTree, so a value combined out of order shows up.
+func FuzzPersistentSegmentTree(f *testing.F) {
+	addFuzzSeeds(f)
+	f.Fuzz(func(t *testing.T, data []byte) {
+		values, ops := fuzzValues(data)
+		n := len(values)
+		models := [][]string{make([]string, n)}
+		for i, v := range values {
+			models[0][i] = strconv.Itoa(v) + ","
+		}
+		tree := NewPersistentSegmentTree(models[0], concat, "")
+		tree.checkInvariants(t, 0, equal)
+		for ; len(ops) >= 4; ops = ops[4:] {
+			kind, a, b, c := ops[0]%2, ops[1], ops[2], ops[3]
+			v := int(a) % len(models)
+			switch {
+			case kind == 0 && n > 0:
+				i, value := int(b)%n, strconv.Itoa(int(int8(c)))+","
+				model := slices.Clone(models[v])
+				model[i] = value
+				models = append(models, model)
+				if got := tree.Update(v, i, value); got != len(models)-1 {
+					t.Fatalf("Update(%d, %d, %q) = version %d, want %d", v, i, value, got, len(models)-1)
+				}
+				tree.checkInvariants(t, len(models)-1, equal)
+			case kind == 1:
+				l, r := fuzzRange(b, c, n)
+				if got, want := tree.Query(v, l, r), strings.Join(models[v][l:r], ""); got != want {
+					t.Fatalf("Query(%d, %d, %d) = %q, want %q", v, l, r, got, want)
+				}
+			}
+		}
+		for v, model := range models {
+			if got, want := tree.Query(v, 0, n), strings.Join(model, ""); got != want {
+				t.Fatalf("Query(%d, 0, %d) = %q, want %q", v, n, got, want)
+			}
+		}
+		if got, want := tree.String(), fmt.Sprint(models[len(models)-1]); got != want {
+			t.Fatalf("String() = %q, want %q", got, want)
 		}
 	})
 }

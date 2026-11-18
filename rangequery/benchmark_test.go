@@ -1,6 +1,7 @@
 package rangequery
 
 import (
+	"math"
 	"math/rand/v2"
 	"testing"
 )
@@ -113,6 +114,64 @@ func BenchmarkLazySegmentTree(b *testing.B) {
 			s.Apply(rg[0], rg[1], affine{1, 1})
 			rg = ranges[(i+1)%benchSize]
 			s.Query(rg[0], rg[1])
+			i++
+		}
+	})
+}
+
+func BenchmarkSparseTable(b *testing.B) {
+	minimum := func(a, b int) int { return min(a, b) }
+	values := benchValues()
+	ranges := benchRanges()
+	b.Run("Build", func(b *testing.B) {
+		b.ReportAllocs()
+		for b.Loop() {
+			NewSparseTable(values, minimum, math.MaxInt)
+		}
+	})
+	b.Run("Query", func(b *testing.B) {
+		b.ReportAllocs()
+		s := NewSparseTable(values, minimum, math.MaxInt)
+		i := 0
+		for b.Loop() {
+			rg := ranges[i%benchSize]
+			s.Query(rg[0], rg[1])
+			i++
+		}
+	})
+}
+
+func BenchmarkPersistentSegmentTree(b *testing.B) {
+	values := benchValues()
+	ranges := benchRanges()
+	b.Run("Build", func(b *testing.B) {
+		b.ReportAllocs()
+		for b.Loop() {
+			NewPersistentSegmentTree(values, add, 0)
+		}
+	})
+	b.Run("Update", func(b *testing.B) {
+		b.ReportAllocs()
+		s := NewPersistentSegmentTree(values, add, 0)
+		i := 0
+		for b.Loop() {
+			if i%benchSize == 0 {
+				s.roots = s.roots[:1] // drop old versions, so memory stays bounded
+			}
+			s.Update(s.Versions()-1, values[i%benchSize]%benchSize, i)
+			i++
+		}
+	})
+	b.Run("Query", func(b *testing.B) {
+		b.ReportAllocs()
+		s := NewPersistentSegmentTree(values, add, 0)
+		for i := range benchSize {
+			s.Update(i, values[i]%benchSize, i)
+		}
+		i := 0
+		for b.Loop() {
+			rg := ranges[i%benchSize]
+			s.Query(i%s.Versions(), rg[0], rg[1])
 			i++
 		}
 	})

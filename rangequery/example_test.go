@@ -3,6 +3,7 @@ package rangequery
 import (
 	"fmt"
 	"math"
+	"slices"
 )
 
 func ExampleNewFenwickTree() {
@@ -107,4 +108,52 @@ func ExampleLazySegmentTree_Apply() {
 	// Output:
 	// 6 [7 7 7 6 9]
 	// 7 4 [7 7 4 4 4]
+}
+
+func ExampleNewSparseTable() {
+	// Range minimum over values that never change: O(1) per query.
+	s := NewSparseTable([]int{5, 2, 8, 6, 9, 3}, func(a, b int) int { return min(a, b) }, math.MaxInt)
+	fmt.Println(s.Query(0, 6), s.Query(2, 5), s.Query(4, 6))
+	// Output: 2 6 3
+}
+
+func ExampleNewPersistentSegmentTree() {
+	s := NewPersistentSegmentTree([]int{3, 1, 4, 1, 5}, func(a, b int) int { return a + b }, 0)
+	v1 := s.Update(0, 2, 10) // version 1: [3 1 10 1 5]
+	v2 := s.Update(v1, 0, 0) // version 2: [0 1 10 1 5]
+	fmt.Println(s.Query(0, 0, 5), s.Query(v1, 0, 5), s.Query(v2, 0, 5), s.Versions())
+	fmt.Println(s)
+	// Output:
+	// 14 20 17 3
+	// [0 1 10 1 5]
+}
+
+func ExampleNewPersistentSegmentTree_countAtMost() {
+	// Count the values <= x in a[l:r]. Sort the distinct values: value
+	// position p holds how many times sorted[p] occurs. Version i counts the
+	// first i values of a, so a[l:r] counts version r minus version l, and the
+	// values <= x are the first k positions. Each answer takes O(log n).
+	a := []int{5, 1, 4, 1, 3, 9, 2}
+	sorted := slices.Compact(slices.Sorted(slices.Values(a))) // [1 2 3 4 5 9]
+	counts := NewPersistentSegmentTree(make([]int, len(sorted)), func(a, b int) int { return a + b }, 0)
+	for i, v := range a {
+		p, _ := slices.BinarySearch(sorted, v)
+		counts.Update(i, p, counts.Query(i, p, p+1)+1) // returns version i+1
+	}
+	countAtMost := func(l, r, x int) int {
+		k, found := slices.BinarySearch(sorted, x)
+		if found {
+			k++
+		}
+		return counts.Query(r, 0, k) - counts.Query(l, 0, k)
+	}
+	fmt.Println(countAtMost(0, 7, 3)) // 1 1 3 2
+	fmt.Println(countAtMost(2, 6, 3)) // 1 3 of 4 1 3 9
+	fmt.Println(countAtMost(0, 7, 6)) // 6 is not in a: all but 9
+	fmt.Println(countAtMost(3, 3, 9)) // an empty range
+	// Output:
+	// 4
+	// 2
+	// 6
+	// 0
 }
