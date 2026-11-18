@@ -42,7 +42,8 @@ or hashing. Synchronize shared access and avoid changing a collection during ite
 | [container](container) | Shared interfaces and iterator formatting |
 | [disjointset](disjointset) | Union-find for grouping connected elements |
 | [filter](filter) | Bloom, counting Bloom, and cuckoo membership filters |
-| [graph](graph) | Weighted directed graphs using lists or matrices |
+| [graph](graph) | Weighted directed graphs using lists or matrices, with BFS, DFS, and topological sort |
+| [hashring](hashring) | Consistent, rendezvous, and jump hashing for sharding |
 | [heap](heap) | Five heaps for retrieving the smallest value |
 | [intervaltree](intervaltree) | Find overlapping intervals or intervals containing a point |
 | [kdtree](kdtree) | Nearest-neighbor and box queries in multiple dimensions |
@@ -53,15 +54,17 @@ or hashing. Synchronize shared access and avoid changing a collection during ite
 | [multiset](multiset) | Sets that count repeated values |
 | [quadtree](quadtree) | Point queries within a fixed 2D area |
 | [queue](queue) | FIFO queues, priority queues, deques, and ring buffers |
-| [rangequery](rangequery) | Fenwick and segment trees for changing sequences |
+| [rangequery](rangequery) | Fenwick, segment, and persistent segment trees, and sparse tables for static data |
 | [rangeset](rangeset) | Track covered ranges, merging and splitting as needed |
 | [rangetree](rangetree) | Rectangle queries over a fixed set of 2D points |
 | [rtree](rtree) | Find rectangles intersecting a query window |
 | [searchtree](searchtree) | Seven ordered search trees |
+| [sequence](sequence) | An indexed list with O(log n) insert, delete, and range reversal anywhere |
 | [set](set) | Hash, insertion-ordered, sorted, and bit sets |
+| [sketch](sketch) | Streaming summaries: distinct counts, frequencies, top-k, and quantiles |
 | [skiplist](skiplist) | A sorted map with rank and position queries |
 | [stack](stack) | LIFO stacks, including min and max stacks |
-| [suffixarray](suffixarray) | A guide to Go's built-in substring index |
+| [suffixarray](suffixarray) | Suffix and LCP arrays for substring queries |
 | [textbuffer](textbuffer) | Gap buffers, piece tables, and ropes for editing text |
 | [tree](tree) | Binary and N-ary trees with traversal iterators |
 | [trie](trie) | String sets with prefix lookup |
