@@ -33,7 +33,7 @@ fmt.Println(list.PopBack()) // last true
 | `DoublyLinkedList`: build, and `PushBack` then `PopFront` | 1.2 to 2x faster | 1,000 vs 1,745 per build; 24 vs 48 B per node |
 | `DoublyLinkedList.All` vs a `container/list` loop | about 1.5x slower | 0 vs 0 |
 | `CircularLinkedList`: build, and `PushBack` then `PopFront` | 1.7 to 2.5x faster | 1,000 vs 1,744 per build; 16 vs 32 B per node |
-| `CircularLinkedList.Rotate` vs `Ring.Move` | about 2.5x slower | 0 vs 0 |
+| `CircularLinkedList.Rotate` vs `Ring.Move` | about the same | 0 vs 0 |
 
 `container/list` and `container/ring` store values as `any`, which allocates
 for most values that are not pointers, so the generic lists build faster and

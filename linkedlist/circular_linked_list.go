@@ -93,9 +93,14 @@ func (l *CircularLinkedList[T]) Rotate(n int) {
 	if l.size == 0 {
 		return
 	}
+	// Walk with a local variable and store the new tail once: writing l.tail
+	// on every step makes each step a pointer store to memory, behind a check
+	// for the garbage collector's write barrier.
+	tail := l.tail
 	for range n % l.size {
-		l.tail = l.tail.next
+		tail = tail.next
 	}
+	l.tail = tail
 }
 
 // Len returns the number of values in the list. Len runs in O(1).
