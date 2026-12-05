@@ -26,8 +26,8 @@ const minBuckets = 8
 type HashMap[K, V any] struct {
 	buckets []*hashEntry[K, V] // len is 0 or a power of two
 	size    int
-	hasher  maphash.Hasher[K]
-	seed    maphash.Seed
+	hash    func(K) uint64 // seeded hash, chosen by the constructor
+	equal   func(a, b K) bool
 }
 
 type hashEntry[K, V any] struct {
@@ -40,17 +40,20 @@ type hashEntry[K, V any] struct {
 var _ Map[int, string] = (*HashMap[int, string])(nil)
 
 // NewHashMap returns an empty HashMap that compares keys with == and hashes
-// them with maphash.ComparableHasher.
+// them with maphash.Comparable, which does not allocate for keys without
+// pointers (ints, strings, structs of those). Each HashMap gets its own
+// random seed.
 func NewHashMap[K comparable, V any]() *HashMap[K, V] {
-	return NewHashMapFunc[K, V](maphash.ComparableHasher[K]{})
+	return &HashMap[K, V]{hash: comparableHash[K](), equal: equalOf[K]}
 }
 
 // NewHashMapFunc returns an empty HashMap whose keys are hashed and compared
 // by hasher, so keys need not be comparable and equality can be custom (for
 // example case-insensitive strings). Each HashMap gets its own random seed.
+// It panics if hasher is nil.
 func NewHashMapFunc[K, V any](hasher maphash.Hasher[K]) *HashMap[K, V] {
 	mustHasher(hasher)
-	return &HashMap[K, V]{hasher: hasher, seed: maphash.MakeSeed()}
+	return &HashMap[K, V]{hash: hasherHash(hasher), equal: hasher.Equal}
 }
 
 func mustHasher[K any](hasher maphash.Hasher[K]) {
@@ -59,17 +62,34 @@ func mustHasher[K any](hasher maphash.Hasher[K]) {
 	}
 }
 
-// hashKey returns the 64-bit hash of key under hasher and seed.
+// comparableHash returns a hash function for comparable keys under a new
+// random seed.
+func comparableHash[K comparable]() func(K) uint64 {
+	seed := maphash.MakeSeed()
+	return func(key K) uint64 { return maphash.Comparable(seed, key) }
+}
+
+// hasherHash returns a hash function that feeds keys to hasher under a new
+// random seed.
 //
 // ponytail: h escapes through the Hasher interface call, one 160-byte
-// allocation per hash. A scratch Hash kept in the map would remove it but
-// make concurrent readers race; revisit if profiles show it.
-func hashKey[K any](hasher maphash.Hasher[K], seed maphash.Seed, key K) uint64 {
-	var h maphash.Hash
-	h.SetSeed(seed)
-	hasher.Hash(&h, key)
-	return h.Sum64()
+// allocation per hash on the ...Func path. A scratch Hash kept in the map
+// would remove it but make concurrent readers race; the comparable
+// constructors avoid it with maphash.Comparable. Upgrade path: a constructor
+// that takes a plain func(K) uint64, as the sketch package does (an API
+// change).
+func hasherHash[K any](hasher maphash.Hasher[K]) func(K) uint64 {
+	seed := maphash.MakeSeed()
+	return func(key K) uint64 {
+		var h maphash.Hash
+		h.SetSeed(seed)
+		hasher.Hash(&h, key)
+		return h.Sum64()
+	}
 }
+
+// equalOf compares two keys with ==.
+func equalOf[K comparable](a, b K) bool { return a == b }
 
 // Len returns the number of entries. Len runs in O(1).
 func (m *HashMap[K, V]) Len() int { return m.size }
@@ -88,7 +108,7 @@ func (m *HashMap[K, V]) String() string { return container.String2(m.All()) }
 // value changes: the key stored first is kept. Put runs in O(1) amortized
 // expected time: a Put that grows the table relinks every entry.
 func (m *HashMap[K, V]) Put(key K, value V) {
-	h := hashKey(m.hasher, m.seed, key)
+	h := m.hash(key)
 	if e := m.lookup(h, key); e != nil {
 		e.value = value
 		return
@@ -122,7 +142,7 @@ func (m *HashMap[K, V]) lookup(h uint64, key K) *hashEntry[K, V] {
 		return nil
 	}
 	for e := m.buckets[h&uint64(len(m.buckets)-1)]; e != nil; e = e.next {
-		if e.hash == h && m.hasher.Equal(e.key, key) {
+		if e.hash == h && m.equal(e.key, key) {
 			return e
 		}
 	}
@@ -135,7 +155,7 @@ func (m *HashMap[K, V]) Get(key K) (value V, ok bool) {
 	if m.size == 0 {
 		return value, false
 	}
-	if e := m.lookup(hashKey(m.hasher, m.seed, key), key); e != nil {
+	if e := m.lookup(m.hash(key), key); e != nil {
 		return e.value, true
 	}
 	return value, false
@@ -160,11 +180,11 @@ func (m *HashMap[K, V]) delete(key K) (value V, ok bool) {
 	if m.size == 0 {
 		return value, false
 	}
-	h := hashKey(m.hasher, m.seed, key)
+	h := m.hash(key)
 	// p points at the link to the current entry, so unlinking the head of
 	// a chain needs no special case.
 	for p := &m.buckets[h&uint64(len(m.buckets)-1)]; *p != nil; p = &(*p).next {
-		if e := *p; e.hash == h && m.hasher.Equal(e.key, key) {
+		if e := *p; e.hash == h && m.equal(e.key, key) {
 			*p = e.next // e keeps its next link, so an All loop standing on e goes on
 			m.size--
 			return e.value, true

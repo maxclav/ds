@@ -42,8 +42,7 @@ type slot struct {
 type CuckooFilter[T any] struct {
 	buckets []bucket
 	count   int // stored fingerprints
-	hasher  maphash.Hasher[T]
-	seed    maphash.Seed
+	hash    func(T) uint64
 }
 
 var _ Filter[int] = (*CuckooFilter[int])(nil)
@@ -56,13 +55,16 @@ var _ Filter[int] = (*CuckooFilter[int])(nil)
 // often coincide) or when capacity is close to 96% of the slots. It panics if
 // capacity < 1. NewCuckooFilter runs in O(capacity).
 func NewCuckooFilter[T comparable](capacity int) *CuckooFilter[T] {
-	return NewCuckooFilterFunc(capacity, maphash.ComparableHasher[T]{})
+	return newCuckooFilter(capacity, comparableHash[T]())
 }
 
 // NewCuckooFilterFunc is like NewCuckooFilter but hashes values with hasher.
-// NewCuckooFilterFunc runs in O(capacity).
+// It also panics if hasher is nil. NewCuckooFilterFunc runs in O(capacity).
 func NewCuckooFilterFunc[T any](capacity int, hasher maphash.Hasher[T]) *CuckooFilter[T] {
-	mustHasher(hasher)
+	return newCuckooFilter(capacity, hasherHash(hasher))
+}
+
+func newCuckooFilter[T any](capacity int, hash func(T) uint64) *CuckooFilter[T] {
 	if capacity < 1 {
 		panic("filter: capacity must be at least 1")
 	}
@@ -71,11 +73,7 @@ func NewCuckooFilterFunc[T any](capacity int, hasher maphash.Hasher[T]) *CuckooF
 	if float64(capacity) > maxLoad*float64(n*bucketSize) {
 		n *= 2
 	}
-	return &CuckooFilter[T]{
-		buckets: make([]bucket, n),
-		hasher:  hasher,
-		seed:    maphash.MakeSeed(),
-	}
+	return &CuckooFilter[T]{buckets: make([]bucket, n), hash: hash}
 }
 
 // Add adds value. It panics with "filter: cuckoo filter is full" when there
@@ -164,7 +162,7 @@ func (f *CuckooFilter[T]) String() string {
 // locate returns the first candidate bucket of value and its fingerprint:
 // the low bits of the hash pick the bucket, the top 16 bits the fingerprint.
 func (f *CuckooFilter[T]) locate(value T) (i uint64, fp uint16) {
-	x := hash64(f.hasher, f.seed, value)
+	x := f.hash(value)
 	fp = uint16(x >> 48)
 	if fp == 0 {
 		fp = 1 // 0 marks an empty slot

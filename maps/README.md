@@ -37,17 +37,18 @@ searched with `slices.BinarySearch`, with 10,000 `int` keys:
 
 | Workload | Time, ds vs stdlib | Allocs/op, ds vs stdlib |
 | --- | --- | --- |
-| `HashMap`: build with 10,000 `Put` | about 1.6x slower | 20,013 vs 81 |
-| `HashMap.Get`, hit or miss | about 6x slower | 1 vs 0 |
-| `HashMap.Remove`, then `Put` back | about 3.5x slower | 3 vs 0 |
+| `HashMap`: build with 10,000 `Put` | about 1.1x slower | 10,015 vs 81 |
+| `HashMap.Get`, hit or miss | about 2x slower | 0 vs 0 |
+| `HashMap.Remove`, then `Put` back | about 1.7x slower | 1 vs 0 |
 | `TreeMap.Get` and `Floor` | about 2x slower | 0 vs 0 |
 
-Use the built-in `map` for comparable keys: `HashMap` allocates 160 bytes on
-every hash today. `HashMap` earns its place when keys need their own
-`maphash.Hasher` (`NewHashMapFunc`), for example case-insensitive strings or
-keys that are not comparable. For keys known up front, a sorted slice answers
-lookups faster than `TreeMap`; pick `TreeMap` when keys come and go (a sorted
-slice inserts in O(n)) or for `Ceiling`, `Rank` and `Select`.
+Use the built-in `map` for comparable keys: it is still faster on lookups.
+`HashMap` earns its place when keys need their own `maphash.Hasher`
+(`NewHashMapFunc`, which allocates 160 bytes on every hash), for example
+case-insensitive strings or keys that are not comparable. For keys known up
+front, a sorted slice answers lookups faster than `TreeMap`; pick `TreeMap`
+when keys come and go (a sorted slice inserts in O(n)) or for `Ceiling`,
+`Rank` and `Select`.
 
 Measured on an Apple M4 (darwin/arm64) with Go 1.27.3: medians of 10
 interleaved runs, rounded. Background load made single runs vary by 20% or

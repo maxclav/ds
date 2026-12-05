@@ -41,10 +41,10 @@ const (
 //
 // The zero value is not usable: create a HAMT with NewHAMT or NewHAMTFunc.
 type HAMT[K, V any] struct {
-	root   *hamtNode[K, V] // nil when empty
-	size   int
-	hasher maphash.Hasher[K]
-	seed   maphash.Seed
+	root  *hamtNode[K, V] // nil when empty
+	size  int
+	hash  func(K) uint64 // seeded hash, chosen by the constructor
+	equal func(a, b K) bool
 }
 
 // hamtNode is a bitmap-indexed node: slots holds the occupied branches in
@@ -70,16 +70,16 @@ type hamtEntry[K, V any] struct {
 var _ Map[int, string] = (*HAMT[int, string])(nil)
 
 // NewHAMT returns an empty HAMT that compares keys with == and hashes them
-// with maphash.ComparableHasher.
+// with maphash.Comparable.
 func NewHAMT[K comparable, V any]() *HAMT[K, V] {
-	return NewHAMTFunc[K, V](maphash.ComparableHasher[K]{})
+	return &HAMT[K, V]{hash: comparableHash[K](), equal: equalOf[K]}
 }
 
 // NewHAMTFunc returns an empty HAMT whose keys are hashed and compared by
-// hasher.
+// hasher. It panics if hasher is nil.
 func NewHAMTFunc[K, V any](hasher maphash.Hasher[K]) *HAMT[K, V] {
 	mustHasher(hasher)
-	return &HAMT[K, V]{hasher: hasher, seed: maphash.MakeSeed()}
+	return &HAMT[K, V]{hash: hasherHash(hasher), equal: hasher.Equal}
 }
 
 // Clone returns a copy of m that shares all of m's nodes. Later changes to
@@ -109,7 +109,7 @@ func (m *HAMT[K, V]) String() string { return container.String2(m.All()) }
 // per level; keys that share their whole hash cost O(k) more for k such
 // keys.
 func (m *HAMT[K, V]) Put(key K, value V) {
-	m.put(hashKey(m.hasher, m.seed, key), key, value)
+	m.put(m.hash(key), key, value)
 }
 
 // Get returns the value for key, or the zero value and false if key is
@@ -119,7 +119,7 @@ func (m *HAMT[K, V]) Get(key K) (value V, ok bool) {
 	if m.size == 0 {
 		return value, false
 	}
-	return m.get(hashKey(m.hasher, m.seed, key), key)
+	return m.get(m.hash(key), key)
 }
 
 // Contains reports whether key is present. Contains runs in O(log n)
@@ -135,7 +135,7 @@ func (m *HAMT[K, V]) Remove(key K) bool {
 	if m.size == 0 {
 		return false
 	}
-	return m.remove(hashKey(m.hasher, m.seed, key), key)
+	return m.remove(m.hash(key), key)
 }
 
 // All yields every entry in unspecified order. It walks the map as it was
@@ -180,7 +180,7 @@ func (m *HAMT[K, V]) find(s *hamtSlot[K, V], hash uint64, key K) int {
 		return -1
 	}
 	for i, e := range s.entries {
-		if m.hasher.Equal(e.key, key) {
+		if m.equal(e.key, key) {
 			return i
 		}
 	}

@@ -28,10 +28,11 @@ type HashMultiset[T any] struct {
 var _ Multiset[int] = (*HashMultiset[int])(nil)
 
 // NewHashMultiset returns a HashMultiset holding values, compared with ==
-// and hashed with maphash.ComparableHasher. It runs in O(k) expected time
-// for k values.
+// and hashed with maphash.Comparable, which does not allocate for values
+// without pointers (ints, strings, structs of those). It runs in O(k)
+// expected time for k values.
 func NewHashMultiset[T comparable](values ...T) *HashMultiset[T] {
-	return NewHashMultisetFunc(maphash.ComparableHasher[T]{}, values...)
+	return newHashMultiset(maps.NewHashMap[T, int](), values)
 }
 
 // NewHashMultisetFunc returns a HashMultiset holding values, hashed and
@@ -43,7 +44,13 @@ func NewHashMultisetFunc[T any](hasher maphash.Hasher[T], values ...T) *HashMult
 	if hasher == nil {
 		panic("multiset: nil hasher")
 	}
-	m := &HashMultiset[T]{counts: maps.NewHashMapFunc[T, int](hasher)}
+	return newHashMultiset(maps.NewHashMapFunc[T, int](hasher), values)
+}
+
+// newHashMultiset returns a HashMultiset over the empty map counts, holding
+// values.
+func newHashMultiset[T any](counts *maps.HashMap[T, int], values []T) *HashMultiset[T] {
+	m := &HashMultiset[T]{counts: counts}
 	for _, v := range values {
 		m.Add(v)
 	}

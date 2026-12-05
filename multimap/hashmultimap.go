@@ -30,9 +30,9 @@ type HashMultimap[K, V any] struct {
 var _ Multimap[int, string] = (*HashMultimap[int, string])(nil)
 
 // NewHashMultimap returns an empty HashMultimap that hashes keys with
-// maphash.ComparableHasher and compares keys and values with ==.
+// maphash.Comparable and compares keys and values with ==.
 func NewHashMultimap[K, V comparable]() *HashMultimap[K, V] {
-	return NewHashMultimapFunc[K](maphash.ComparableHasher[K]{}, equalOf[V])
+	return &HashMultimap[K, V]{m: maps.NewHashMap[K, []V](), equal: equalOf[V]}
 }
 
 // NewHashMultimapFunc returns an empty HashMultimap whose keys are hashed and

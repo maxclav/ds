@@ -25,10 +25,10 @@ type LinkedHashSet[T any] struct {
 }
 
 // NewLinkedHashSet returns a LinkedHashSet holding values, in that order,
-// that compares them with == and hashes them with maphash.ComparableHasher.
+// that compares them with == and hashes them with maphash.Comparable.
 // NewLinkedHashSet runs in O(k) expected time for k values.
 func NewLinkedHashSet[T comparable](values ...T) *LinkedHashSet[T] {
-	return NewLinkedHashSetFunc[T](maphash.ComparableHasher[T]{}, values...)
+	return newLinkedHashSet(maps.NewLinkedHashMap[T, struct{}](), values)
 }
 
 // NewLinkedHashSetFunc returns a LinkedHashSet holding values, in that
@@ -39,7 +39,13 @@ func NewLinkedHashSetFunc[T any](hasher maphash.Hasher[T], values ...T) *LinkedH
 	if hasher == nil {
 		panic("set: nil hasher")
 	}
-	s := &LinkedHashSet[T]{m: maps.NewLinkedHashMapFunc[T, struct{}](hasher)}
+	return newLinkedHashSet(maps.NewLinkedHashMapFunc[T, struct{}](hasher), values)
+}
+
+// newLinkedHashSet returns a LinkedHashSet over the empty map m, holding
+// values in that order.
+func newLinkedHashSet[T any](m *maps.LinkedHashMap[T, struct{}], values []T) *LinkedHashSet[T] {
+	s := &LinkedHashSet[T]{m: m}
 	for _, v := range values {
 		s.Add(v)
 	}

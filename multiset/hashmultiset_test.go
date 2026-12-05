@@ -35,6 +35,17 @@ func TestHashMultisetCollisions(t *testing.T) {
 	testMultiset(t, func() Multiset[int] { return NewHashMultisetFunc[int](modHasher{}) })
 }
 
+// TestComparableCountDoesNotAllocate guards NewHashMultiset:
+// maphash.Comparable hashes ints and strings without allocating.
+func TestComparableCountDoesNotAllocate(t *testing.T) {
+	ints := NewHashMultiset(1) // Count on an empty multiset returns before hashing
+	strs := NewHashMultiset("one")
+	count := func() { ints.Count(1); ints.Count(2); strs.Count("one"); strs.Count("two") }
+	if n := testing.AllocsPerRun(100, count); n != 0 {
+		t.Errorf("Count allocates %v times per run, want 0", n)
+	}
+}
+
 func TestNewHashMultiset(t *testing.T) {
 	tests := []struct {
 		name   string

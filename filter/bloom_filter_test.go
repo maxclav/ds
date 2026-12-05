@@ -151,7 +151,7 @@ func (f *BloomFilter[T]) checkInvariants(t *testing.T, added iter.Seq[T]) {
 	}
 	want := make([]uint64, len(f.bits))
 	for v := range added {
-		h1, h2 := doubleHash(hash64(f.hasher, f.seed, v))
+		h1, h2 := doubleHash(f.hash(v))
 		for i := range uint64(f.k) {
 			pos := (h1 + i*h2) % f.m
 			want[pos/64] |= 1 << (pos % 64)

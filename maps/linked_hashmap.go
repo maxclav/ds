@@ -32,13 +32,13 @@ type linkedEntry[K, V any] struct {
 var _ Map[int, string] = (*LinkedHashMap[int, string])(nil)
 
 // NewLinkedHashMap returns an empty LinkedHashMap that compares keys with ==
-// and hashes them with maphash.ComparableHasher.
+// and hashes them with maphash.Comparable.
 func NewLinkedHashMap[K comparable, V any]() *LinkedHashMap[K, V] {
-	return NewLinkedHashMapFunc[K, V](maphash.ComparableHasher[K]{})
+	return &LinkedHashMap[K, V]{index: NewHashMap[K, *linkedEntry[K, V]]()}
 }
 
 // NewLinkedHashMapFunc returns an empty LinkedHashMap whose keys are hashed
-// and compared by hasher.
+// and compared by hasher. It panics if hasher is nil.
 func NewLinkedHashMapFunc[K, V any](hasher maphash.Hasher[K]) *LinkedHashMap[K, V] {
 	return &LinkedHashMap[K, V]{index: NewHashMapFunc[K, *linkedEntry[K, V]](hasher)}
 }

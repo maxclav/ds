@@ -23,7 +23,7 @@ func (m *HashMap[K, V]) checkInvariants() error {
 	n := 0
 	for i, e := range m.buckets {
 		for ; e != nil; e = e.next {
-			if h := hashKey(m.hasher, m.seed, e.key); e.hash != h {
+			if h := m.hash(e.key); e.hash != h {
 				return fmt.Errorf("key %v caches hash %#x, want %#x", e.key, e.hash, h)
 			}
 			if j := int(e.hash & uint64(b-1)); j != i {

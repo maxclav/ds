@@ -120,7 +120,7 @@ func TestCountingBloomFilterSaturation(t *testing.T) {
 	for range 300 {
 		f.Add(7)
 	}
-	h1, h2 := f.hash(7)
+	h1, h2 := doubleHash(f.hash(7))
 	for i := range uint64(f.k) {
 		if c := f.counters[f.position(h1, h2, i)]; c != math.MaxUint8 {
 			t.Fatalf("counter %d is %d, want saturated at %d", i, c, math.MaxUint8)
@@ -213,7 +213,7 @@ func (f *CountingBloomFilter[T]) checkInvariants(t *testing.T, counts iter.Seq2[
 	}
 	want := make([]int, len(f.counters))
 	for v, c := range counts {
-		h1, h2 := f.hash(v)
+		h1, h2 := doubleHash(f.hash(v))
 		for i := range uint64(f.k) {
 			want[f.position(h1, h2, i)] += c
 		}

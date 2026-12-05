@@ -24,8 +24,7 @@ import (
 type CountingBloomFilter[T any] struct {
 	counters []uint8 // m counters
 	k        int     // number of hash functions
-	hasher   maphash.Hasher[T]
-	seed     maphash.Seed
+	hash     func(T) uint64
 }
 
 var _ Filter[int] = (*CountingBloomFilter[int])(nil)
@@ -35,26 +34,25 @@ var _ Filter[int] = (*CountingBloomFilter[int])(nil)
 // sized like NewBloomFilter and panics on the same invalid arguments.
 // NewCountingBloomFilter runs in O(m).
 func NewCountingBloomFilter[T comparable](n int, falsePositiveRate float64) *CountingBloomFilter[T] {
-	return NewCountingBloomFilterFunc(n, falsePositiveRate, maphash.ComparableHasher[T]{})
+	return newCountingBloomFilter(n, falsePositiveRate, comparableHash[T]())
 }
 
 // NewCountingBloomFilterFunc is like NewCountingBloomFilter but hashes values
-// with hasher. NewCountingBloomFilterFunc runs in O(m).
+// with hasher. It also panics if hasher is nil. NewCountingBloomFilterFunc
+// runs in O(m).
 func NewCountingBloomFilterFunc[T any](n int, falsePositiveRate float64, hasher maphash.Hasher[T]) *CountingBloomFilter[T] {
-	mustHasher(hasher)
+	return newCountingBloomFilter(n, falsePositiveRate, hasherHash(hasher))
+}
+
+func newCountingBloomFilter[T any](n int, falsePositiveRate float64, hash func(T) uint64) *CountingBloomFilter[T] {
 	m, k := bloomSize(n, falsePositiveRate)
-	return &CountingBloomFilter[T]{
-		counters: make([]uint8, m),
-		k:        k,
-		hasher:   hasher,
-		seed:     maphash.MakeSeed(),
-	}
+	return &CountingBloomFilter[T]{counters: make([]uint8, m), k: k, hash: hash}
 }
 
 // Add increments the k counters value hashes to, except saturated ones.
 // Add runs in O(k).
 func (f *CountingBloomFilter[T]) Add(value T) {
-	h1, h2 := f.hash(value)
+	h1, h2 := doubleHash(f.hash(value))
 	for i := range uint64(f.k) {
 		c := &f.counters[f.position(h1, h2, i)]
 		if *c < math.MaxUint8 {
@@ -69,7 +67,7 @@ func (f *CountingBloomFilter[T]) Add(value T) {
 // never added can create false negatives (see CountingBloomFilter).
 // Remove runs in O(k).
 func (f *CountingBloomFilter[T]) Remove(value T) {
-	h1, h2 := f.hash(value)
+	h1, h2 := doubleHash(f.hash(value))
 	if !f.contains(h1, h2) {
 		return
 	}
@@ -85,18 +83,13 @@ func (f *CountingBloomFilter[T]) Remove(value T) {
 // MayContain reports whether value may have been added: false means it
 // certainly was not (or was removed). MayContain runs in O(k).
 func (f *CountingBloomFilter[T]) MayContain(value T) bool {
-	return f.contains(f.hash(value))
+	return f.contains(doubleHash(f.hash(value)))
 }
 
 // String returns the size of the filter, like
 // CountingBloomFilter{counters: 9586, hashes: 7}. String runs in O(1).
 func (f *CountingBloomFilter[T]) String() string {
 	return fmt.Sprintf("CountingBloomFilter{counters: %d, hashes: %d}", len(f.counters), f.k)
-}
-
-// hash returns the two halves of value's hash used by double hashing.
-func (f *CountingBloomFilter[T]) hash(value T) (h1, h2 uint64) {
-	return doubleHash(hash64(f.hasher, f.seed, value))
 }
 
 // position returns the i-th of the k counter positions.

@@ -22,11 +22,10 @@ import (
 // The zero value is not usable: create one with NewBloomFilter or
 // NewBloomFilterFunc.
 type BloomFilter[T any] struct {
-	bits   []uint64 // m bits, 64 per word
-	m      uint64   // number of bits
-	k      int      // number of hash functions
-	hasher maphash.Hasher[T]
-	seed   maphash.Seed
+	bits []uint64 // m bits, 64 per word
+	m    uint64   // number of bits
+	k    int      // number of hash functions
+	hash func(T) uint64
 }
 
 var _ Filter[int] = (*BloomFilter[int])(nil)
@@ -37,27 +36,24 @@ var _ Filter[int] = (*BloomFilter[int])(nil)
 // least 1). It panics if n < 1 or the rate is not in (0, 1).
 // NewBloomFilter runs in O(m).
 func NewBloomFilter[T comparable](n int, falsePositiveRate float64) *BloomFilter[T] {
-	return NewBloomFilterFunc(n, falsePositiveRate, maphash.ComparableHasher[T]{})
+	return newBloomFilter(n, falsePositiveRate, comparableHash[T]())
 }
 
 // NewBloomFilterFunc is like NewBloomFilter but hashes values with hasher,
 // for types that are not comparable or need another notion of equality.
-// NewBloomFilterFunc runs in O(m).
+// It also panics if hasher is nil. NewBloomFilterFunc runs in O(m).
 func NewBloomFilterFunc[T any](n int, falsePositiveRate float64, hasher maphash.Hasher[T]) *BloomFilter[T] {
-	mustHasher(hasher)
+	return newBloomFilter(n, falsePositiveRate, hasherHash(hasher))
+}
+
+func newBloomFilter[T any](n int, falsePositiveRate float64, hash func(T) uint64) *BloomFilter[T] {
 	m, k := bloomSize(n, falsePositiveRate)
-	return &BloomFilter[T]{
-		bits:   make([]uint64, (m+63)/64),
-		m:      m,
-		k:      k,
-		hasher: hasher,
-		seed:   maphash.MakeSeed(),
-	}
+	return &BloomFilter[T]{bits: make([]uint64, (m+63)/64), m: m, k: k, hash: hash}
 }
 
 // Add sets the k bits value hashes to. Add runs in O(k).
 func (f *BloomFilter[T]) Add(value T) {
-	h1, h2 := doubleHash(hash64(f.hasher, f.seed, value))
+	h1, h2 := doubleHash(f.hash(value))
 	for i := range uint64(f.k) {
 		pos := (h1 + i*h2) % f.m
 		f.bits[pos/64] |= 1 << (pos % 64)
@@ -67,7 +63,7 @@ func (f *BloomFilter[T]) Add(value T) {
 // MayContain reports whether value may have been added: false means it
 // certainly was not. MayContain runs in O(k).
 func (f *BloomFilter[T]) MayContain(value T) bool {
-	h1, h2 := doubleHash(hash64(f.hasher, f.seed, value))
+	h1, h2 := doubleHash(f.hash(value))
 	for i := range uint64(f.k) {
 		pos := (h1 + i*h2) % f.m
 		if f.bits[pos/64]&(1<<(pos%64)) == 0 {
@@ -107,14 +103,4 @@ func bloomSize(n int, p float64) (m uint64, k int) {
 // h1 and h2 from two 64-bit hashes.
 func doubleHash(x uint64) (h1, h2 uint64) {
 	return x & math.MaxUint32, x>>32 | 1
-}
-
-// hash64 hashes value with hasher under seed.
-// ponytail: h escapes to the heap through the Hasher interface, one small
-// allocation per call; keep a per-filter hash func if that shows in profiles.
-func hash64[T any](hasher maphash.Hasher[T], seed maphash.Seed, value T) uint64 {
-	var h maphash.Hash
-	h.SetSeed(seed)
-	hasher.Hash(&h, value)
-	return h.Sum64()
 }

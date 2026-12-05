@@ -77,7 +77,7 @@ func (m *HAMT[K, V]) checkNode(n *hamtNode[K, V], shift uint, prefix uint64, reh
 		}
 		if rehash {
 			for _, e := range s.entries {
-				if h := hashKey(m.hasher, m.seed, e.key); h != s.hash {
+				if h := m.hash(e.key); h != s.hash {
 					return 0, fmt.Errorf("key %v in leaf %#x hashes to %#x", e.key, s.hash, h)
 				}
 			}

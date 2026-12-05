@@ -328,6 +328,34 @@ func TestCaseInsensitiveHasher(t *testing.T) {
 	}
 }
 
+// mustNotAllocate fails t if Get allocates on m, for a hit or a miss.
+func mustNotAllocate[K comparable](t *testing.T, m Map[K, int], hit, miss K) {
+	t.Helper()
+	m.Put(hit, 1) // Get on an empty map returns before hashing
+	if n := testing.AllocsPerRun(100, func() { m.Get(hit); m.Get(miss) }); n != 0 {
+		t.Errorf("%T: Get allocates %v times per run, want 0", m, n)
+	}
+}
+
+// TestComparableGetDoesNotAllocate guards the comparable constructors:
+// maphash.Comparable hashes ints and strings without allocating.
+func TestComparableGetDoesNotAllocate(t *testing.T) {
+	for _, tt := range []struct {
+		name string
+		ints Map[int, int]
+		strs Map[string, int]
+	}{
+		{"HashMap", NewHashMap[int, int](), NewHashMap[string, int]()},
+		{"LinkedHashMap", NewLinkedHashMap[int, int](), NewLinkedHashMap[string, int]()},
+		{"HAMT", NewHAMT[int, int](), NewHAMT[string, int]()},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			mustNotAllocate(t, tt.ints, 1, 2)
+			mustNotAllocate(t, tt.strs, "one", "two")
+		})
+	}
+}
+
 func TestHAMTCloneIndependence(t *testing.T) {
 	// Random changes to a growing family of clones: each version must see
 	// its own changes and nothing else.

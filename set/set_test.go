@@ -486,6 +486,24 @@ func TestConstructors(t *testing.T) {
 	}
 }
 
+// mustNotAllocate fails t if Contains allocates on s, for a hit or a miss.
+func mustNotAllocate[T comparable](t *testing.T, s Set[T], hit, miss T) {
+	t.Helper()
+	s.Add(hit) // Contains on an empty set returns before hashing
+	if n := testing.AllocsPerRun(100, func() { s.Contains(hit); s.Contains(miss) }); n != 0 {
+		t.Errorf("%T: Contains allocates %v times per run, want 0", s, n)
+	}
+}
+
+// TestComparableContainsDoesNotAllocate guards the comparable constructors:
+// maphash.Comparable hashes ints and strings without allocating.
+func TestComparableContainsDoesNotAllocate(t *testing.T) {
+	mustNotAllocate(t, NewHashSet[int](), 1, 2)
+	mustNotAllocate(t, NewHashSet[string](), "one", "two")
+	mustNotAllocate(t, NewLinkedHashSet[int](), 1, 2)
+	mustNotAllocate(t, NewLinkedHashSet[string](), "one", "two")
+}
+
 func TestConstructorPanics(t *testing.T) {
 	tests := []struct {
 		name string

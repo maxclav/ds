@@ -52,6 +52,27 @@ func TestHashMultimapCollisions(t *testing.T) {
 	})
 }
 
+// TestComparableGetDoesNotAllocate guards NewHashMultimap:
+// maphash.Comparable hashes ints and strings without allocating.
+func TestComparableGetDoesNotAllocate(t *testing.T) {
+	ints, strs := NewHashMultimap[int, int](), NewHashMultimap[string, int]()
+	ints.Put(1, 1) // Get on an empty multimap returns before hashing
+	strs.Put("one", 1)
+	get := func() {
+		for range ints.Get(1) {
+		}
+		for range ints.Get(2) {
+		}
+		for range strs.Get("one") {
+		}
+		for range strs.Get("two") {
+		}
+	}
+	if n := testing.AllocsPerRun(100, get); n != 0 {
+		t.Errorf("Get allocates %v times per run, want 0", n)
+	}
+}
+
 func TestHashMultimapFunc(t *testing.T) {
 	// Case-insensitive keys, and values equal when they have the same
 	// length, so Remove takes the first value of that length.

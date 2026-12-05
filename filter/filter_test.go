@@ -122,3 +122,24 @@ func mustPanic(t *testing.T, want string, fn func()) {
 	}()
 	fn()
 }
+
+// mustNotAllocate fails t if MayContain allocates on f, for a hit or a miss.
+func mustNotAllocate[T any](t *testing.T, f Filter[T], hit, miss T) {
+	t.Helper()
+	f.Add(hit)
+	if n := testing.AllocsPerRun(100, func() { f.MayContain(hit); f.MayContain(miss) }); n != 0 {
+		t.Errorf("%T: MayContain allocates %v times per run, want 0", f, n)
+	}
+}
+
+// TestComparableMayContainDoesNotAllocate guards the comparable
+// constructors: maphash.Comparable hashes ints and strings without
+// allocating.
+func TestComparableMayContainDoesNotAllocate(t *testing.T) {
+	mustNotAllocate(t, NewBloomFilter[int](100, 0.01), 1, 2)
+	mustNotAllocate(t, NewBloomFilter[string](100, 0.01), "one", "two")
+	mustNotAllocate(t, NewCountingBloomFilter[int](100, 0.01), 1, 2)
+	mustNotAllocate(t, NewCountingBloomFilter[string](100, 0.01), "one", "two")
+	mustNotAllocate(t, NewCuckooFilter[int](100), 1, 2)
+	mustNotAllocate(t, NewCuckooFilter[string](100), "one", "two")
+}

@@ -23,10 +23,11 @@ type HashSet[T any] struct {
 }
 
 // NewHashSet returns a HashSet holding values that compares them with ==
-// and hashes them with maphash.ComparableHasher. NewHashSet runs in O(k)
-// expected time for k values.
+// and hashes them with maphash.Comparable, which does not allocate for
+// values without pointers (ints, strings, structs of those). NewHashSet
+// runs in O(k) expected time for k values.
 func NewHashSet[T comparable](values ...T) *HashSet[T] {
-	return NewHashSetFunc[T](maphash.ComparableHasher[T]{}, values...)
+	return newHashSet(maps.NewHashMap[T, struct{}](), values)
 }
 
 // NewHashSetFunc returns a HashSet holding values that hashes and compares
@@ -38,7 +39,12 @@ func NewHashSetFunc[T any](hasher maphash.Hasher[T], values ...T) *HashSet[T] {
 	if hasher == nil {
 		panic("set: nil hasher")
 	}
-	s := &HashSet[T]{m: maps.NewHashMapFunc[T, struct{}](hasher)}
+	return newHashSet(maps.NewHashMapFunc[T, struct{}](hasher), values)
+}
+
+// newHashSet returns a HashSet over the empty map m, holding values.
+func newHashSet[T any](m *maps.HashMap[T, struct{}], values []T) *HashSet[T] {
+	s := &HashSet[T]{m: m}
 	for _, v := range values {
 		s.Add(v)
 	}
