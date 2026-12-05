@@ -7,150 +7,18 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/maxclav/ds/dstest"
 )
 
-// testStack checks the whole Stack contract. newStack must return an empty
-// stack. Every implementation test calls it.
+// testStack checks the shared stack contract, dstest.TestStack, on the
+// stacks newStack returns. newStack must return an empty stack. Every
+// implementation test calls it.
 func testStack(t *testing.T, newStack func() Stack[int]) {
-	t.Run("empty", func(t *testing.T) {
-		s := newStack()
-		checkModel(t, s, nil)
-		if v, ok := s.Pop(); ok || v != 0 {
-			t.Errorf("Pop() = (%d, %t), want (0, false)", v, ok)
-		}
-		if v, ok := s.Peek(); ok || v != 0 {
-			t.Errorf("Peek() = (%d, %t), want (0, false)", v, ok)
-		}
-		if got := s.String(); got != "[]" {
-			t.Errorf("String() = %q, want %q", got, "[]")
-		}
-		checkModel(t, s, nil)
-	})
-
-	// want lists the values from the bottom of the stack to the top.
-	tests := []struct {
-		name  string
-		build func(s Stack[int])
-		want  []int
-	}{
-		{"single value", func(s Stack[int]) {
-			s.Push(7)
-		}, []int{7}},
-		{"pushes stack up", func(s Stack[int]) {
-			s.Push(1)
-			s.Push(2)
-			s.Push(3)
-		}, []int{1, 2, 3}},
-		{"pop removes the top", func(s Stack[int]) {
-			s.Push(1)
-			s.Push(2)
-			s.Push(3)
-			s.Pop()
-		}, []int{1, 2}},
-		{"peek does not remove", func(s Stack[int]) {
-			s.Push(1)
-			s.Push(2)
-			s.Peek()
-			s.Peek()
-		}, []int{1, 2}},
-		{"pop on empty is a no-op", func(s Stack[int]) {
-			s.Pop()
-			s.Push(1)
-		}, []int{1}},
-		{"push after popping the last value", func(s Stack[int]) {
-			s.Push(1)
-			s.Pop()
-			s.Push(2)
-			s.Push(3)
-		}, []int{2, 3}},
-		{"duplicates", func(s Stack[int]) {
-			s.Push(5)
-			s.Push(5)
-			s.Push(5)
-			s.Pop()
-		}, []int{5, 5}},
-		{"zero and negative values", func(s Stack[int]) {
-			s.Push(0)
-			s.Push(-1)
-			s.Push(-2)
-		}, []int{0, -1, -2}},
+	t.Helper()
+	if err := dstest.TestStack(func() dstest.Stack { return newStack() }); err != nil {
+		t.Fatal(err)
 	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			s := newStack()
-			tt.build(s)
-			checkModel(t, s, tt.want)
-		})
-	}
-
-	t.Run("pop returns values in reverse push order", func(t *testing.T) {
-		s := newStack()
-		for i := range 5 {
-			s.Push(i)
-		}
-		for i := range 5 {
-			want := 4 - i
-			if v, ok := s.Peek(); !ok || v != want {
-				t.Fatalf("Peek() = (%d, %t), want (%d, true)", v, ok, want)
-			}
-			if v, ok := s.Pop(); !ok || v != want {
-				t.Fatalf("Pop() = (%d, %t), want (%d, true)", v, ok, want)
-			}
-			if got := s.Len(); got != want {
-				t.Fatalf("Len() = %d, want %d", got, want)
-			}
-		}
-		if v, ok := s.Pop(); ok || v != 0 {
-			t.Errorf("Pop() on drained stack = (%d, %t), want (0, false)", v, ok)
-		}
-		checkModel(t, s, nil)
-	})
-
-	t.Run("clear then reuse", func(t *testing.T) {
-		s := newStack()
-		for i := range 10 {
-			s.Push(i)
-		}
-		s.Clear()
-		checkModel(t, s, nil)
-		s.Clear() // clearing an empty stack is fine too
-		checkModel(t, s, nil)
-		s.Push(4)
-		s.Push(5)
-		checkModel(t, s, []int{4, 5})
-	})
-
-	t.Run("all stops early", func(t *testing.T) {
-		s := newStack()
-		for i := range 5 {
-			s.Push(i + 1)
-		}
-		var got []int
-		for v := range s.All() {
-			got = append(got, v)
-			if len(got) == 2 {
-				break
-			}
-		}
-		if !slices.Equal(got, []int{5, 4}) {
-			t.Errorf("All() with break after 2 = %v, want [5 4]", got)
-		}
-		// Breaking must not disturb the stack, and All can be walked again.
-		checkModel(t, s, []int{1, 2, 3, 4, 5})
-	})
-
-	t.Run("string", func(t *testing.T) {
-		s := newStack()
-		s.Push(1)
-		if got := s.String(); got != "[1]" {
-			t.Errorf("String() = %q, want %q", got, "[1]")
-		}
-		s.Push(2)
-		s.Push(3)
-		if got := s.String(); got != "[3 2 1]" {
-			t.Errorf("String() = %q, want %q", got, "[3 2 1]")
-		}
-	})
 }
 
 // checkModel fails t unless s holds exactly the values of model, listed from
