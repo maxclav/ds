@@ -39,9 +39,13 @@ or hashing. Synchronize shared access and avoid changing a collection during ite
 | Package | What it provides |
 | --- | --- |
 | [cache](cache) | Bounded key/value stores with ten eviction policies |
+| [concurrent](concurrent) | A sharded map, a blocking queue, and a locked cache, safe to share between goroutines |
 | [container](container) | Shared interfaces and iterator formatting |
+| [crdt](crdt) | Counters, a last-write-wins register, and an add-wins set that merge without coordination |
 | [disjointset](disjointset) | Union-find for grouping connected elements |
+| [dstest](dstest) | Contract tests for your own implementations, in the style of `testing/fstest` |
 | [filter](filter) | Bloom, counting Bloom, and cuckoo membership filters |
+| [geohash](geohash) | Geohash cells and a nearby-search index built on them |
 | [graph](graph) | Weighted directed graphs using lists or matrices, with BFS, DFS, and topological sort |
 | [hashring](hashring) | Consistent, rendezvous, and jump hashing for sharding |
 | [heap](heap) | Five heaps for retrieving the smallest value |
@@ -50,6 +54,7 @@ or hashing. Synchronize shared access and avoid changing a collection during ite
 | [linkedlist](linkedlist) | Singly linked, doubly linked, and circular lists |
 | [maps](maps) | Hash, insertion-ordered, sorted, and persistent maps |
 | [matrix](matrix) | Dense and sparse two-dimensional grids |
+| [merkle](merkle) | RFC 9162 Merkle trees with inclusion and consistency proofs |
 | [multimap](multimap) | Multiple values per key |
 | [multiset](multiset) | Sets that count repeated values |
 | [quadtree](quadtree) | Point queries within a fixed 2D area |
