@@ -87,7 +87,12 @@ func fuzzDeque(t *testing.T, data []byte, d Deque[int], capacity int, check func
 func FuzzArrayQueue(f *testing.F) {
 	addQueueSeeds(f)
 	f.Fuzz(func(t *testing.T, data []byte) {
-		fuzzQueue(t, data, NewArrayQueue[int](), fifo, nil)
+		q := NewArrayQueue[int]()
+		fuzzQueue(t, data, q, fifo, func([]int) {
+			if err := q.checkInvariants(); err != nil {
+				t.Fatal(err)
+			}
+		})
 	})
 }
 

@@ -32,14 +32,14 @@ Each queue holds 1,024 `int` values while one value goes in and one comes out:
 
 | Workload | Time, ds vs stdlib | Allocs/op, ds vs stdlib |
 | --- | --- | --- |
-| `ArrayQueue` vs a slice with a head index | about 2.5x slower | 0 vs 0 (24 B/op vs 0) |
+| `ArrayQueue` vs a slice with a head index | about 1.2x slower | 0 vs 0 |
 | `PriorityQueue` vs `container/heap` | about 2x faster | 0 vs 1 |
 | `CircularBuffer` vs a buffered channel in one goroutine | about 4x faster | 0 vs 0 |
 | `ArrayDeque` vs `container/list`, pushing at one end and popping at the other | 3 to 5x faster | 0 vs 1 |
 
-A slice with a head index that compacts now and then beats `ArrayQueue`, whose
-`values[1:]` gives up capacity, so `append` keeps reallocating. `ArrayDeque`
-runs the same queue workload in about 4 ns, against 9 ns for `ArrayQueue`.
+`ArrayQueue` is that same slice with a head index, compacted once the empty
+slots before the head are half of it, so `append` reuses its array. `ArrayDeque`
+runs the same queue workload about as fast.
 Prefer `PriorityQueue` over `container/heap` for plain values, which
 `container/heap` boxes in `any`. A channel also synchronizes goroutines: use
 one to hand values between goroutines, not as a single-goroutine buffer, and
